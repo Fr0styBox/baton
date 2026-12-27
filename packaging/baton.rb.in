@@ -1,0 +1,34 @@
+class Baton < Formula
+  include Language::Node::Shebang
+
+  desc "Finds the claims in agent handoffs that are no longer true"
+  homepage "https://github.com/bstack-tools/baton"
+  url "__URL__"
+  sha256 "__SHA256__"
+  license "MIT"
+
+  depends_on "node"
+
+  def install
+    system "npm", "install", *std_npm_args
+    # Use Homebrew's Node, whichever older one comes first on the PATH.
+    rewrite_shebang detected_node_shebang, libexec/"lib/node_modules/@bstack/baton/dist/cli.js"
+    bin.install_symlink libexec.glob("bin/*")
+  end
+
+  def caveats
+    <<~EOS
+      To have Claude Code and Codex run Baton by themselves:
+        baton setup
+      In Codex, also type /hooks and trust Baton.
+    EOS
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/baton --version")
+    system "git", "init", "-q", testpath
+    (testpath/"HANDOFF.md").write "Run `npm run lint` first.\n"
+    (testpath/"package.json").write "{\"scripts\":{}}"
+    assert_match "script.missing", shell_output("#{bin}/baton --offline #{testpath}", 1)
+  end
+end

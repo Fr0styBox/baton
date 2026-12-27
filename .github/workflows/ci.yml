@@ -1,0 +1,40 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux only while the repo is private: macOS minutes cost ten times as much.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.13.0
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run types
+      - run: npm test
+      # The packed file must work once installed, where Node will not run TypeScript.
+      - run: node scripts/release.mjs prepare "$RUNNER_TEMP/release"
+      - run: npm install --global "$RUNNER_TEMP"/release/*.tgz && cd "$RUNNER_TEMP" && baton --version
+      # The same formula a release uses, installed on a clean machine.
+      - run: |
+          command -v brew >/dev/null || eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          scripts/test-formula.sh "$RUNNER_TEMP/release"

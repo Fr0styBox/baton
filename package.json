@@ -1,0 +1,27 @@
+{
+  "name": "@bstack/baton",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Find the claims in handoffs and agent files that are no longer true",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "baton": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.13"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepare": "node scripts/build.mjs",
+    "test": "node --test",
+    "types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}
