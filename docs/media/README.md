@@ -1,9 +1,12 @@
 # README images
 
-Built from the shared bstack artwork, not edited by hand. From a clone of [bstack-tools/.github](https://github.com/bstack-tools/.github):
+Baton is named after the relay baton: one agent session hands its notes to the next. So the images show Dash, a relay baton who checks the notes before they are passed on. Bib 404, because he finds what is missing.
+
+`build.py` draws all of them, so change it and not the images:
 
 ```sh
-python3 docs/media/build.py PATH_TO_THAT_CLONE
+pip install playwright pillow
+python3 docs/media/build.py
 ```
 
-The four claims in `checked-*` are the ones in the README's terminal example, which is a real run.
+It uses your installed Chrome and fetches the fonts from Google Fonts. The four claims in `checked-*` are the ones in the README's terminal example, which is a real run.

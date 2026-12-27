@@ -4,7 +4,7 @@
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/hero-mobile-dark.webp">
   <source media="(max-width: 600px)" srcset="docs/media/hero-mobile-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp">
-  <img src="docs/media/hero-light.webp" width="100%" alt="bstack Baton. Catch the handoff that went stale. Dash, a smiling relay baton, holds a handoff with one wrong line marked.">
+  <img src="docs/media/hero-light.webp" width="100%" alt="bstack Baton. Catch the handoff that went stale. On a running track, one runner hands over Dash, a winking relay baton, to the next. Dash waves a flag that says stale and holds up HANDOFF.md: the branch feat/checkout was merged and deleted, npm run lint does not exist, and npm test is still there.">
 </picture>
 
 <br>
