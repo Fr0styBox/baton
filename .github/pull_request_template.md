@@ -1,0 +1,20 @@
+Fixes #
+
+## What changed
+
+<!-- Two or three sentences, in your own words. -->
+
+## How I checked it
+
+<!-- Which lines of the issue's "Done when" have a test? Which real project did you try it on, and what did Baton say? -->
+
+## AI tools
+
+<!-- What you used, and for which parts. Write "none" if you used none. -->
+
+## Before you submit
+
+- [ ] The issue is assigned to me
+- [ ] `npm test` and `npm run types` pass
+- [ ] My new tests fail without my change
+- [ ] This does only what the issue asks
