@@ -16,8 +16,9 @@ const NOT_IN_GIT = /\b(?:git-?ignored|not (?:be )?(?:committed|tracked|checked i
 
 /** "Put types in a dedicated `types.ts` or `types.d.ts`" is a rule for new files, which can make it again. */
 const PUT_IN = /\b(?:put|place|save|store|add|create|keep)\b[^.;`]{0,60}\b(?:in|into|under)\s+(?:[\w-]+\s+){0,3}(?:`[^`]+`,?\s+(?:(?:or|and)\s+)?)*`?$/i;
-/** "`AGENTS.md` / `CLAUDE.md`" is about files of that kind, in any repo. */
-const ofAKind = (c: Claim) => /^(?:AGENTS|CLAUDE|GEMINI)\.md$/.test(c.value) && (/\.md`?\s*\/\s*`?$/.test(c.before) || /^`?\s*\/\s*`?[\w.]+\.md\b/.test(c.after));
+/** "`AGENTS.md` / `CLAUDE.md`", or all three in one paragraph, is about files of that kind in any repo. */
+const ofAKind = (c: Claim) => /^(?:AGENTS|CLAUDE|GEMINI)\.md$/.test(c.value)
+  && (/\.md`?\s*\/\s*`?$/.test(c.before) || /^`?\s*\/\s*`?[\w.]+\.md\b/.test(c.after) || new Set(c.block.text.match(/\b(?:AGENTS|CLAUDE|GEMINI)\.md\b/g)).size === 3);
 
 /**
  * A path the file points at should be there.

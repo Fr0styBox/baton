@@ -144,6 +144,7 @@ function without(t: TestContext, ...files: string[]) {
 test("agent files named together are a convention, not a pointer", async (t) => {
   const s = without(t, "GEMINI.md");
   assert.deepEqual(rules(await s.check("Do not name files (`AGENTS.md` / `CLAUDE.md` / `GEMINI.md`).", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("Claude loads `CLAUDE.md`, Codex `AGENTS.md`, Gemini `GEMINI.md`.", "AGENTS.md")), []);
   assert.deepEqual(rules(await s.check("The rules are in `GEMINI.md`.", "AGENTS.md")), ["path.missing"]);
   assert.deepEqual(rules(await s.check("Read `AGENTS.md` and `GEMINI.md`.", "AGENTS.md")), ["path.missing"]);
 });
