@@ -222,7 +222,7 @@ export const release: Check = async (ctx) => {
   for (const b of prose(ctx)) {
     const m = /\b(?:latest|current|newest) (?:release|version|tag)\b[^.\n|]{0,20}?\bv?(\d+\.\d+\.\d+)(?![\w.]*\d-)/i.exec(b.text);
     // "The latest version of Bun (1.1.0)" is about Bun.
-    if (!m || /\b(?:of|for|from)\b/i.test(m[0])) continue;
+    if (!m || /\b(?:of|for|from)\b/i.test(m[0]) || /\b(?:assum\w+|suppos\w+|if|e\.g\.)[^.;]{0,30}$/i.test(b.text.slice(0, m.index))) continue;
     newest ??= [...(await ctx.repo.list(["tag"])), ctx.github?.release ?? ""]
       .map((t) => /^v?(\d+\.\d+\.\d+)$/.exec(t)?.[1] ?? "")
       .filter(Boolean)

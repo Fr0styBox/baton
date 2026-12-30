@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { docKind } from "../src/discover.ts";
 import { rules, sandbox, type Sandbox } from "./helpers.ts";
 
 /** Lines from popular public repos that Baton once accused wrongly. */
@@ -118,4 +119,58 @@ test("a new home is named only when the file moved there", async (t) => {
   assert.doesNotMatch(types.message, /now at/);
   const [load] = await s.check("Loading is in `lib/load.ts`.");
   assert.match(load.message, /now at app\/load\.ts/);
+});
+
+test("handoff.md inside a tool, a template or a fixture is not a handoff", () => {
+  for (const file of [
+    "/r/skills/brainstorm/references/handoff.md",
+    "/r/internal/templates/commands/bodies/handoff.md",
+    "/r/tests/fixtures/resume/handoff.md",
+  ]) assert.equal(docKind(file), null, file);
+  for (const file of ["/r/handoff.md", "/r/docs/handoff.md", "/r/skills/HANDOFF.md", "/r/skillset/handoff.md"]) assert.equal(docKind(file), "handoff", file);
+});
+
+/** A repo where these files were committed, then deleted. */
+function without(t: TestContext, ...files: string[]) {
+  const s = sandbox(t);
+  s.write("keep.txt", "x\n");
+  for (const f of files) s.write(f, "x\n");
+  commit(s, "Start");
+  s.git("rm", "-q", ...files);
+  s.git("commit", "-qm", "Remove");
+  return s;
+}
+
+test("agent files named together are a convention, not a pointer", async (t) => {
+  const s = without(t, "GEMINI.md");
+  assert.deepEqual(rules(await s.check("Do not name files (`AGENTS.md` / `CLAUDE.md` / `GEMINI.md`).", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("The rules are in `GEMINI.md`.", "AGENTS.md")), ["path.missing"]);
+  assert.deepEqual(rules(await s.check("Read `AGENTS.md` and `GEMINI.md`.", "AGENTS.md")), ["path.missing"]);
+});
+
+test("a file that a rule tells you to put things in", async (t) => {
+  const s = without(t, "src/global.d.ts");
+  assert.deepEqual(rules(await s.check("Put global types in a dedicated `src/global.ts` or `src/global.d.ts`.", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("Global types are in `src/global.d.ts`.", "AGENTS.md")), ["path.missing"]);
+});
+
+test("a path that links to another place on the web", async (t) => {
+  const s = without(t, "crates/driver/a.rs");
+  assert.deepEqual(rules(await s.check("| [`crates/driver/`](https://github.com/a/b/tree/windows/crates/driver) | On Windows |", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("| `crates/driver/` | On Windows |", "AGENTS.md")), ["path.missing"]);
+});
+
+test("a version in an example", async (t) => {
+  const s = without(t, "a.txt");
+  s.git("tag", "v2.6.0");
+  assert.deepEqual(rules(await s.check("Example branches (assuming current version 2.5.0):", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("The current version is 2.5.0.", "AGENTS.md")), ["release.behind"]);
+});
+
+test("a command run in a folder that the reader fills in", async (t) => {
+  const s = sandbox(t);
+  s.write("package.json", "{}");
+  assert.deepEqual(rules(await s.check("```sh\ncd <server-dir> && npm install && npm run db:push\n```", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("```sh\ncd $APP && npm run db:push\n```", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("```sh\nnpm install && npm run db:push\n```", "AGENTS.md")), ["script.missing"]);
 });
