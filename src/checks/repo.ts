@@ -263,6 +263,16 @@ export const freshness: Check = async (ctx) => {
   return out;
 };
 
+/**
+ * The folder a handoff is about. "formal/HANDOFF.md" covers formal/, and
+ * "plugins/a/docs/HANDOFF.md" covers plugins/a/. One in docs/ covers the repo.
+ */
+export function coveredBy(self: string): string {
+  const parts = self.split(/[\\/]/).slice(0, -1);
+  const kept = parts.findIndex((p) => /^\.|docs?$|^(?:notes|plans?|planning|handoffs?|memory)$/i.test(p));
+  return (kept < 0 ? parts : parts.slice(0, kept)).join("/");
+}
+
 /** Commits on HEAD since the file was last written, newest first. */
 export async function landedSince(ctx: Pick<Context, "doc" | "repo">): Promise<{ sha: string; subject: string }[]> {
   const self = relative(ctx.repo.root, ctx.doc.file);
@@ -274,6 +284,7 @@ export async function landedSince(ctx: Pick<Context, "doc" | "repo">): Promise<{
   // Untracked, edited or outside the repo: the clock on the file is all we have.
   // Git dates have no fractions, so round up or a commit made just before counts.
   range ??= [`--since=${Math.ceil((await stat(ctx.doc.file)).mtimeMs / 1000)}`, "HEAD"];
-  const lines = await ctx.repo.list(["log", "--format=%H%x09%s", ...range]);
+  const about = self.startsWith("..") ? "" : coveredBy(self);
+  const lines = await ctx.repo.list(["log", "--format=%H%x09%s", ...range, ...(about ? ["--", `:(top)${about}`] : [])]);
   return lines.map((l) => ({ sha: l.slice(0, 40), subject: l.slice(41) }));
 }

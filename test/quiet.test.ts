@@ -175,3 +175,60 @@ test("a command run in a folder that the reader fills in", async (t) => {
   assert.deepEqual(rules(await s.check("```sh\ncd $APP && npm run db:push\n```", "AGENTS.md")), []);
   assert.deepEqual(rules(await s.check("```sh\nnpm install && npm run db:push\n```", "AGENTS.md")), ["script.missing"]);
 });
+
+test("an import that each person keeps to themselves", async (t) => {
+  const s = sandbox(t);
+  s.write(".gitignore", "NOTES.md\n");
+  assert.deepEqual(rules(await s.check("@CLAUDE.local.md\n\n@NOTES.md", "CLAUDE.md")), []);
+  assert.deepEqual(rules(await s.check("@SHARED.md", "CLAUDE.md")), ["import.missing"]);
+});
+
+test("a package named by its address, once vendored", async (t) => {
+  const s = without(t, "vendor/github.com/rs/zerolog/log.go", "vendor/tools/log/log.go");
+  assert.deepEqual(rules(await s.check("Use `github.com/rs/zerolog` for logging.", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("Logging is in `tools/log`.", "AGENTS.md")), ["path.missing"]);
+});
+
+test("a script that the file shows how to add", async (t) => {
+  const s = sandbox(t);
+  s.write("package.json", "{}");
+  const run = "Then run:\n\n```sh\nnpm run test:options\n```";
+  assert.deepEqual(rules(await s.check(`Add this:\n\n\`\`\`json\n{ "test:options": "mocha" }\n\`\`\`\n\n${run}`, "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check(run, "AGENTS.md")), ["script.missing"]);
+});
+
+test("a file that the reader downloads first", async (t) => {
+  const s = without(t, "lib/lib.c");
+  const add = "Add `lib/lib.c` to the build.";
+  assert.deepEqual(rules(await s.check(`\`\`\`sh\ncurl -fsSL -o lib/lib.c https://example.com/lib.c\n\`\`\`\n\n${add}`, "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check(add, "AGENTS.md")), ["path.missing"]);
+});
+
+test("a command for a checkout of another repo", async (t) => {
+  const s = sandbox(t);
+  s.write("package.json", "{}");
+  s.write("Makefile", "build:\n\techo\n");
+  assert.deepEqual(rules(await s.check("Work in a checkout of `acme/engine`. The tests are there, and `npm run test-cli` runs them. Then run `make ship`.", "AGENTS.md")), []);
+  assert.deepEqual(rules(await s.check("The tests are here, and `npm run test-cli` runs them. Then run `make ship`.", "AGENTS.md")), ["make.missing", "script.missing"]);
+});
+
+test("a handoff about one folder is behind only when that folder moved on", async (t) => {
+  const s = sandbox(t);
+  const text = "# Notes\n\nUpdated 1 Dec 2026.\n";
+  const files = ["formal/HANDOFF.md", "plugins/a/docs/HANDOFF.md", "docs/HANDOFF.md"];
+  for (const f of files) s.write(f, text);
+  commit(s, "Start");
+  for (let i = 0; i < 12; i++) {
+    s.write("src/a.txt", `${i}\n`);
+    commit(s, `Change ${i}`);
+  }
+  const behind = async (f: string) => rules(await s.check(text, f));
+  assert.deepEqual(await behind("formal/HANDOFF.md"), []);
+  assert.deepEqual(await behind("plugins/a/docs/HANDOFF.md"), []);
+  assert.deepEqual(await behind("docs/HANDOFF.md"), ["handoff.behind"]);
+  for (let i = 0; i < 12; i++) {
+    s.write("formal/a.txt", `${i}\n`);
+    commit(s, `Prove ${i}`);
+  }
+  assert.deepEqual(await behind("formal/HANDOFF.md"), ["handoff.behind"]);
+});

@@ -20,6 +20,12 @@ const PUT_IN = /\b(?:put|place|save|store|add|create|keep)\b[^.;`]{0,60}\b(?:in|
 const ofAKind = (c: Claim) => /^(?:AGENTS|CLAUDE|GEMINI)\.md$/.test(c.value)
   && (/\.md`?\s*\/\s*`?$/.test(c.before) || /^`?\s*\/\s*`?[\w.]+\.md\b/.test(c.after) || new Set(c.block.text.match(/\b(?:AGENTS|CLAUDE|GEMINI)\.md\b/g)).size === 3);
 
+/** "github.com/rs/zerolog" is a package, even if a copy was once in vendor/. */
+const WEB_NAME = /^(?:[\w-]+\.)+(?:com|org|net|io|dev|in)\//i;
+/** The file has a command that makes this path, such as "curl -o lib/a.c". */
+const makes = (ctx: Context, path: string) =>
+  ctx.doc.blocks.some((b) => b.type === "code" && new RegExp(`(?:\\s-o|--output|>|\\btee|\\btouch|\\bmkdir(?: -p)?)[\\s=]+["']?(?:\\./)?${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?(?=["'\\s]|$)`).test(b.text));
+
 /**
  * A path the file points at should be there.
  *
@@ -38,7 +44,7 @@ export const paths: Check = async (ctx) => {
     if (saysGone(c) || NEGATED.test(c.before) || PAST.test(c.sentence) || /^`?\s+(?:was|were|had|held|used)\b/.test(c.after)) continue;
     // "Default `./runs`" is a folder the program makes when it runs.
     if (/\bdefaults?\b[^.;`]{0,20}`?$/i.test(c.before)) continue;
-    if (PUT_IN.test(c.before) || ofAKind(c)) continue;
+    if (PUT_IN.test(c.before) || ofAKind(c) || WEB_NAME.test(c.value) || makes(ctx, c.value)) continue;
     // "[`src/a/`](https://…/tree/windows/src/a)" says where it is.
     if (/^`?\]\(https?:/.test(c.after)) continue;
 
@@ -177,6 +183,8 @@ export const links: Check = async (ctx) => {
     // A link out of the repo is for a layout this copy may not have, such as a submodule's.
     const inRepo = relative(ctx.repo.root, full);
     if (inRepo.startsWith("..") || (await ctx.repo.inAbsentSubmodule(inRepo)) || (await ctx.repo.inAbsentSubmodule(target))) continue;
+    // "@CLAUDE.local.md" is each person's own, and so is anything git ignores.
+    if (/\.local\.\w+$/.test(target) || (await ctx.repo.git(["check-ignore", "--", inRepo])) !== null) continue;
     if (c.meta.import) out.push(finding("stale", "import.missing", c, `This imports ${target}, which does not exist, so nothing is loaded.`));
     else broken.push({ claim: c, name: target });
   }
@@ -193,6 +201,9 @@ const toRun = (c: Claim) => c.block.type === "code" || /(?:^|[^\w])(?:run|use|ca
 /** "`make tiles` in **shop-tools**" is run somewhere else. */
 const ELSEWHERE = /^`?,?\s+(?:in|from|inside)\s+(?:the\s+)?(?:\*\*|`)?[\w.-]+[-/][\w.-]+/i;
 
+/** "Work in a checkout of `acme/engine`" sends you, and the commands after it, to another repo. */
+const inCheckout = (c: Claim) => c.block.type !== "code" && /\b(?:checkout|clone|fork) of\s+`?[\w.-]+\/[\w.-]+/i.test(c.block.text.slice(0, c.at));
+
 /** A command the file tells you to run should work. */
 export const scripts: Check = async (ctx) => {
   const wanted = claimsOf(ctx, "script");
@@ -205,7 +216,9 @@ export const scripts: Check = async (ctx) => {
     if ((at.length ? at : packages).some((p) => p.scripts[c.value])) continue;
     // `npm start` falls back to server.js, and a proposed script is not a claim.
     if (c.value === "start" || !toRun(c) || ELSEWHERE.test(c.after) || GONE.test(c.sentence) || FUTURE.test(withoutCode(c.before)) || NEGATED.test(c.before)) continue;
-    if (/\b(?:add|script named|an? npm script)\b/i.test(c.before)) continue;
+    if (/\b(?:add|script named|an? npm script)\b/i.test(c.before) || inCheckout(c)) continue;
+    // The file shows the line to add to package.json first.
+    if (ctx.doc.source.includes(`"${c.value}":`)) continue;
     seen.add(c.value);
     const close = nearest(c.value, packages.flatMap((p) => Object.keys(p.scripts)));
     // The script may belong to a repo that this handoff sits outside of.
@@ -234,7 +247,7 @@ export const makeTargets: Check = async (ctx) => {
   if (/^-?include\b|^[^\s:]*%[^\s:]*:/m.test(text)) return [];
   const targets = new Set([...text.matchAll(/^([\w./ -]+?)\s*:(?!=)/gm)].flatMap((m) => m[1].split(/\s+/)));
   return wanted
-    .filter((c) => !targets.has(c.value) && toRun(c) && !ELSEWHERE.test(c.after) && !NEGATED.test(c.before) && !GONE.test(c.sentence) && !FUTURE.test(withoutCode(c.before)))
+    .filter((c) => !targets.has(c.value) && toRun(c) && !inCheckout(c) && !ELSEWHERE.test(c.after) && !NEGATED.test(c.before) && !GONE.test(c.sentence) && !FUTURE.test(withoutCode(c.before)))
     .map((c) => finding("stale", "make.missing", c, `The Makefile has no "${c.value}" target, so \`${c.raw}\` fails.`));
 };
 
