@@ -6,7 +6,7 @@ Baton finds lines in `HANDOFF.md`, `AGENTS.md` and `CLAUDE.md` that are no longe
 
 ## The short version
 
-1. Pick an [open issue](https://github.com/bstack-tools/baton/issues) that nobody is assigned to, and comment to ask for it.
+1. Pick an [open issue](https://github.com/bstack-tools/baton/issues) that nobody is assigned to, and comment with a [short plan](#write-a-short-plan).
 2. Wait to be assigned, then make the change and its tests on a new branch.
 3. Check that `npm test` and `npm run types` pass.
 4. Open a pull request that links the issue and does only what it asks.
@@ -14,13 +14,27 @@ Baton finds lines in `HANDOFF.md`, `AGENTS.md` and `CLAUDE.md` that are no longe
 ## Pick an issue
 
 - **New here?** Start with a [`good first issue`](https://github.com/bstack-tools/baton/labels/good%20first%20issue). [`help wanted`](https://github.com/bstack-tools/baton/labels/help%20wanted) issues need a little more reading.
-- **Ask before you start.** Comment on the issue and wait to be assigned, so that two people do not do the same work. The first person to ask usually gets it.
+- **Ask before you start.** Comment on the issue with a [short plan](#write-a-short-plan) and wait to be assigned, so that two people do not do the same work. The first person with a clear plan usually gets it.
 - **One at a time.** Finish or hand back one issue before you ask for another.
 - **Stuck or busy?** Say so in the issue. After 7 days with no word, it may go to someone else.
 
 Each issue has a **Done when** section. That section is the whole job: if everything in it is true, the issue is done. If a line in it is unclear or looks wrong, ask in the issue before you write code.
 
 **Found a bug, or have an idea?** Open an issue first, so that we can agree on it. For a bug, include the line Baton read, what it said, and what you expected. Please do not send a pull request for something we have not discussed.
+
+### Write a short plan
+
+Before an issue is assigned to you, say in a few sentences how you will tackle it:
+
+- **What you will change**, and in which file or function
+- **What you will test**: at least one line Baton should flag, and one where it should stay quiet
+- **Anything you are unsure about**
+
+For example:
+
+> I'd like to work on this. I'll add `scss` to the `EXT` list in `src/parse.ts`. I'll test that a deleted `theme.scss` is flagged, and that nothing is said when the file exists or never existed. I'm not sure if `sass` should count too. Should it?
+
+Use your own words. It does not have to be perfect, and you can change your mind once you start: it shows that you have read the issue, and lets us catch a wrong turn early. If your comment has no plan, we will ask for one before assigning the issue.
 
 ## Set up
 
