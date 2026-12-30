@@ -14,6 +14,9 @@ const PAST = /\b(?:began|originally|initially|previously|started (?:out )?as|his
 /** Kept out of git on purpose, so it is not in every copy of the repo. */
 const NOT_IN_GIT = /\b(?:git-?ignored|not (?:be )?(?:committed|tracked|checked in)|untracked|local[- ]only|not add to git)\b/i;
 
+/** "Put fixtures in `tests/files/`" is a rule for new files, which can make the folder again. */
+const PUT_IN = /\b(?:put|place|save|store|add|create|keep)\b[^.;`]{0,60}\b(?:in|into|under)\s+`?$/i;
+
 /**
  * A path the file points at should be there.
  *
@@ -32,6 +35,7 @@ export const paths: Check = async (ctx) => {
     if (saysGone(c) || NEGATED.test(c.before) || PAST.test(c.sentence) || /^`?\s+(?:was|were|had|held|used)\b/.test(c.after)) continue;
     // "Default `./runs`" is a folder the program makes when it runs.
     if (/\bdefaults?\b[^.;`]{0,20}`?$/i.test(c.before)) continue;
+    if (PUT_IN.test(c.before) && !/\.\w+$/.test(c.value)) continue;
 
     if (c.meta.absolute) {
       const full = expandHome(c.value);
@@ -50,7 +54,7 @@ export const paths: Check = async (ctx) => {
     if (removed) {
       if (await knewOf(ctx, c.line, removed.sha)) continue;
       seen.add(c.value);
-      const moved = await movedTo(ctx, removed.path);
+      const moved = await movedTo(ctx, removed);
       if (!moved) together.set(removed.sha, [...(together.get(removed.sha) ?? []), { claim: c, date: removed.date }]);
       else out.push(finding("stale", "path.missing", c, `${c.value} was removed in ${removed.sha} (${removed.date}). A file with that name is now at ${moved}.`));
       continue;
@@ -89,6 +93,12 @@ async function ownFile(ctx: Context): Promise<boolean> {
   return author.toLowerCase() === (await ctx.repo.text(["config", "user.email"])).toLowerCase();
 }
 
+/** A path as it would be if it started from the file's own folder. */
+function nearDoc(ctx: Context, path: string): string {
+  const at = relative(ctx.repo.root, dirname(ctx.doc.file));
+  return at.startsWith("..") ? path : join(at, path);
+}
+
 async function present(ctx: Context, c: Claim): Promise<boolean> {
   if (c.meta.absolute) return existsSync(expandHome(c.value));
   const bases = [ctx.repo.root, dirname(ctx.doc.file), ...ctx.folders, ...ctx.others.map((r) => r.root)];
@@ -100,14 +110,15 @@ async function present(ctx: Context, c: Claim): Promise<boolean> {
   if (suffixes.some((s) => s.endsWith(`/${c.value}`))) return true;
   // Ignored output (dist/, .env) comes and goes; its absence means nothing.
   // The slash matters: the pattern `dist/` does not match a missing "dist".
-  return (await ctx.repo.git(["check-ignore", "--", c.value, `${c.value}/`])) !== null;
+  const near = nearDoc(ctx, c.value);
+  if ((await ctx.repo.git(["check-ignore", "--", c.value, `${c.value}/`, near, `${near}/`])) !== null) return true;
+  return (await ctx.repo.inAbsentSubmodule(c.value)) || ctx.repo.inAbsentSubmodule(near);
 }
 
 async function findRemoved(ctx: Context, c: Claim): Promise<(Removal & { path: string }) | null> {
   const removed = await ctx.repo.removed();
   const rel = normalize(join(c.meta.base ?? "", c.value));
-  const near = dirname(ctx.doc.file).startsWith(ctx.repo.root) ? dirname(ctx.doc.file).slice(ctx.repo.root.length + 1) : "";
-  for (const p of [rel, c.value, join(near, c.value)]) {
+  for (const p of [rel, c.value, nearDoc(ctx, c.value)]) {
     const hit = removed.get(p);
     if (hit) return { ...hit, path: p };
   }
@@ -117,10 +128,10 @@ async function findRemoved(ctx: Context, c: Claim): Promise<(Removal & { path: s
   return null;
 }
 
-async function movedTo(ctx: Context, path: string): Promise<string | null> {
+/** Where the commit that removed a file put it. A shared name alone proves nothing: types.ts is everywhere. */
+async function movedTo(ctx: Context, { path, sha }: Removal & { path: string }): Promise<string | null> {
   const same = (await ctx.repo.files()).names.get(basename(path)) ?? [];
-  // index.ts and README.md exist everywhere, so a shared name proves nothing.
-  return same.length === 1 && !/^(?:index|main|README|page|layout|__init__)\./i.test(basename(path)) ? same[0] : null;
+  return same.length === 1 && (await ctx.repo.addedIn(sha)).includes(same[0]) ? same[0] : null;
 }
 
 /** Another line of the same file that says this exact file was deleted. */
@@ -135,6 +146,11 @@ function saysDeleted(ctx: Context, c: Claim): number | null {
 /** `../../issues/12` is how GitHub files link to the pages of their own repo. */
 const GITHUB_PAGE = /^(?:\.\.\/)+(?:issues|pulls?|releases|wiki|actions|discussions|security|projects|compare|commits?|blob|tree|labels|milestones?)(?:\/|$)/;
 
+/** "[x](docs/x.md)" stands for any file. */
+const STAND_IN = /(?:^|\/)(?:x{1,3}|xyz|foo|bar|baz)(?:\.\w+)?$/i;
+/** The sentence allows for the file not being here. */
+const MAY_BE_ABSENT = /\b(?:if (?:it |they )?(?:exists?|(?:is |are )?(?:present|available))|(?:when|where) (?:present|available)|(?:enterprise|private|internal) (?:repo(?:sitory)?|edition|fork))\b/i;
+
 /** A markdown link or @import that goes nowhere. */
 export const links: Check = async (ctx) => {
   const out: Finding[] = [];
@@ -148,13 +164,14 @@ export const links: Check = async (ctx) => {
     } catch {
       // Keep the raw text when it is not valid encoding.
     }
-    if (!target || /[<>{}*]|\.\.\.|…/.test(target) || GITHUB_PAGE.test(target)) continue;
+    if (!target || /[<>{}*]|\.\.\.|…/.test(target) || GITHUB_PAGE.test(target) || STAND_IN.test(target) || MAY_BE_ABSENT.test(c.sentence)) continue;
     // "[text](url)" and "[link](./target.html)" show how to write one.
     if (/^(?:url|link|path|file|href|target|address|source)$/i.test(target) || /^\[(?:text|link|label|link text|title)\]/i.test(c.raw)) continue;
     const full = target.startsWith("~") ? expandHome(target) : join(dirname(ctx.doc.file), target);
     if (existsSync(full) || existsSync(join(ctx.repo.root, target))) continue;
     // A link out of the repo is for a layout this copy may not have, such as a submodule's.
-    if (relative(ctx.repo.root, full).startsWith("..")) continue;
+    const inRepo = relative(ctx.repo.root, full);
+    if (inRepo.startsWith("..") || (await ctx.repo.inAbsentSubmodule(inRepo)) || (await ctx.repo.inAbsentSubmodule(target))) continue;
     if (c.meta.import) out.push(finding("stale", "import.missing", c, `This imports ${target}, which does not exist, so nothing is loaded.`));
     else broken.push({ claim: c, name: target });
   }

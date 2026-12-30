@@ -101,6 +101,7 @@ export const branches: Check = async (ctx) => {
     for (const repo of [ctx.repo, ...ctx.others]) found ||= await exists(repo, c.value);
     if (found) continue;
     seen.add(c.value);
+    if (!(await ctx.repo.seesAllBranches())) continue;
     const merge = (await ctx.repo.merges()).get(c.value);
     // A squash merge leaves no trace in git, but the PR remembers its branch.
     const pull = ctx.github?.pullFrom.get(c.value);
@@ -135,7 +136,7 @@ export const branchesKept: Check = async (ctx) => {
     const main = await ctx.repo.mainName();
     const left = new Set([...(await ctx.repo.localBranches()), ...(await ctx.repo.remoteBranches())]);
     left.delete(main);
-    if (left.size) continue;
+    if (left.size || !(await ctx.repo.seesAllBranches())) continue;
     const other = allProse(ctx).find((x) => x !== b && /\bbranches\b[^.;]{0,20}\bdeleted\b|\bdeleted\b[^.;]{0,30}\bbranches\b/i.test(x.text));
     const also = other ? ` Line ${other.line} already says they were deleted.` : "";
     out.push(finding("stale", "branch.kept", { line: lineOf(b, m.index) }, `This says the branches were kept, but only ${main} exists.${also}`));
