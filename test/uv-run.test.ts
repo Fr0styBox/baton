@@ -17,7 +17,7 @@ test("uv run: a removed script is flagged, but programs and other uv commands ar
   assert.deepEqual(await found("Run `uv run scripts/seed.py --fast` first."), ["path.missing"]);
   assert.deepEqual(await found("Run `uv run scripts/here.py`."), []);
   assert.deepEqual(await found("Run `uv run scripts/never.py`."), []);
-  assert.deepEqual(await found("Run `uv run pytest`, `uv run pytest tests/old.py` and `uv run python -m app`."), []);
+  assert.deepEqual(await found("Run `uv run pytest`, `uv run pytest scripts/seed.py` and `uv run python -m app`."), []);
   assert.deepEqual(await found("Run `uv sync` and `uv pip install scripts/seed.py`."), []);
   assert.deepEqual(await found("```sh\nuv run scripts/seed.py\n```"), ["path.missing"]);
   assert.deepEqual(await found("```\nuv run scripts/seed.py --fast\n```"), ["path.missing"]);
