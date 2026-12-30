@@ -105,7 +105,7 @@ const PM_RUN = /^(npm|pnpm|yarn|bun)\s+(?:(?:--prefix|-C|--filter|--cwd|-w)\s+\S
 const FILE_RUNNER = /^(?:node|python3?|bash|sh|zsh|tsx|bun|deno run|swift|uv run(?:\s+python3?)?)\s+/;
 const NAME = "[A-Za-z0-9][\\w.-]*(?:/[\\w.-]+)*";
 const BRANCH_IN_PROSE = new RegExp(
-  `\\b(?:branch(?:es)?)(?:\\s+(?:is|called|named))?(?:\\s*:\\s*|\\s+)(?:\\*\\*)?(?:\\`(${NAME})\\`|(${NAME.replace(")*", ")+")}))`,
+  `\\b(?:branch(?:es)?)(?:\\s+(?:is|called|named))?(?:\\s*:\\s*|\\s+)(?:\\*\\*)?(?:\`(${NAME})\`|(${NAME.replace(")*", ")+")}))`,
   "gi",
 );
 const BRANCHY = /^(?:feat|feature|fix|chore|docs|refactor|test|ci|release|hotfix|design)\/[\w.-]+$/;
