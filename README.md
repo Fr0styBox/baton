@@ -153,6 +153,8 @@ npm run types
 
 Tested on macOS and Linux. To release a version, follow [Releasing Baton](docs/releasing.md).
 
+If Baton caught something for you, a star helps other people find it.
+
 <br>
 
 <div align="center"><sub>MIT licence · Part of <a href="https://github.com/bstack-tools">bstack</a>, small tools for working with coding agents · Built by <a href="https://github.com/Brendan-Lim">Brendan Lim</a></sub></div>
