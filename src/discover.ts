@@ -9,10 +9,12 @@ const FROZEN = /(?:^|[-_])(?:archived?|baseline|snapshot|backup|history)s?$/i;
 const HIDDEN_OK = new Set([".github", ".claude", ".cursor"]);
 
 const HANDOFF = /^(?:HANDOFF(?:[-_ ].*)?|handoff(?:-.*\d{4}-\d{2}-\d{2})?|STATE|STATUS|PROJECT_CONTEXT|PROJECT_STATUS)\.md$/;
-const INSTRUCTIONS = /^(?:AGENTS|CLAUDE|GEMINI|copilot-instructions)\.md$/;
+const INSTRUCTIONS = /^(?:AGENTS|CLAUDE|GEMINI|copilot-instructions)\.md$|^\.cursorrules$/;
 
 /** A slash command, skill or template for handoffs is not a handoff. */
 const TOOLING = /\/\.[\w-]+\/(?:.*\/)?(?:commands|skills|agents|prompts)\/|\/(?:commands|prompts|templates?)\/[^/]+$|template[^/]*$/i;
+/** People write HANDOFF.md. In these folders, handoff.md is a part of a tool that writes them. */
+const TOOL_PART = /\/(?:skills|commands|prompts|templates?|fixtures)\/(?:.*\/)?handoff\.md$/;
 
 /** Whether a folder holds copies, output or other people's code. */
 const passOver = (name: string) =>
@@ -24,7 +26,7 @@ export const inScope = (path: string) => !path.split(/[\\/]/).slice(0, -1).some(
 /** Which kind of file this is, or null when Baton has no business reading it. */
 export function docKind(file: string): DocKind | null {
   const name = basename(file);
-  if (HANDOFF.test(name)) return TOOLING.test(file) ? null : "handoff";
+  if (HANDOFF.test(name)) return TOOLING.test(file) || TOOL_PART.test(file) ? null : "handoff";
   if (INSTRUCTIONS.test(name) || /\/\.cursor\/rules\/[^/]+\.mdc?$/.test(file)) return "instructions";
   return null;
 }
